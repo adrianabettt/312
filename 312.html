@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor Pictográfico - Aula 7</title>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #0984e3;
+            --bg: #f0f3f7;
+            --text: #2d3436;
+            --success: #00b894;
+            --danger: #ff7675;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        header {
+            text-align: center;
+            padding: 4px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        h2 { margin: 2px 0; color: var(--primary); font-size: 1.1rem; }
+
+        .main-container {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 12px;
+            flex-grow: 1;
+            margin-top: 8px;
+            min-height: 0;
+        }
+
+        .sidebar {
+            background: white;
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            min-height: 0;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .icon-grid::-webkit-scrollbar { width: 4px; }
+        .icon-grid::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+
+        .icon-item {
+            background: #f1f2f6;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 8px 0;
+            text-align: center;
+            cursor: grab;
+            font-size: 1.4rem;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .icon-item:hover { transform: translateY(-2px); background: #e0e0ff; border-color: var(--primary); }
+
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 0;
+        }
+
+        .input-area {
+            background: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .timeline {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 10px;
+            background: white;
+            padding: 12px;
+            border-radius: 10px;
+            flex-grow: 1;
+        }
+
+        .slot {
+            border: 2px dashed #cbd5e0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: #fff;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .slot:hover { background: #fafafa; }
+        .slot.drag-over { border-color: var(--primary); background: #f0edff; }
+
+        .slot-num {
+            position: absolute;
+            top: 4px;
+            left: 6px;
+            font-size: 0.75rem;
+            color: #a0aec0;
+            font-weight: bold;
+        }
+
+        /* Botão de remover que aparece no hover */
+        .remove-btn {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            background: var(--danger);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 12px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .slot:hover .remove-btn { display: flex; }
+
+        .slot span:not(.slot-num):not(.remove-btn) { font-size: 3rem; }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            padding: 5px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.1s;
+            font-size: 0.9rem;
+        }
+
+        .btn-simular { background: #a29bfe; color: white; }
+        .btn-adivinhar { background: #0984e3; color: white; }
+        .btn-limpar { background: #dfe6e9; color: #636e72; }
+        .btn-finalizar { background: var(--success); color: white; }
+
+        #modal, #modalNota {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            width: 80%;
+            max-width: 400px;
+        }
+
+        .slide-view { font-size: 6rem; margin: 15px 0; }
+        
+        .nota-valor {
+            font-size: 4rem;
+            font-weight: bold;
+            color: var(--success);
+            margin: 10px 0;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #636e72;
+            padding: 4px;
+            background: white;
+            margin-top: 5px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h2>🎨 Algoritmos Pictográficos - Minha Rotina</h2>
+</header>
+
+<div class="main-container">
+    <aside class="sidebar">
+        <p style="font-size: 0.75rem; font-weight: bold; margin-bottom: 8px; text-align: center; color: #666;">BIBLIOTECA</p>
+        <div class="icon-grid">
+            <div class="icon-item" draggable="true" data-icon="🪥">🪥</div>
+            <div class="icon-item" draggable="true" data-icon="☕">☕</div>
+            <div class="icon-item" draggable="true" data-icon="🚿">🚿</div>
+            <div class="icon-item" draggable="true" data-icon="👕">👕</div>
+            <div class="icon-item" draggable="true" data-icon="🛌">🛌</div>
+            <div class="icon-item" draggable="true" data-icon="🏠">🏠</div>
+            <div class="icon-item" draggable="true" data-icon="🎒">🎒</div>
+            <div class="icon-item" draggable="true" data-icon="🏫">🏫</div>
+            <div class="icon-item" draggable="true" data-icon="🚗">🚗</div>
+            <div class="icon-item" draggable="true" data-icon="🚲">🚲</div>
+            <div class="icon-item" draggable="true" data-icon="⚽">⚽</div>
+            <div class="icon-item" draggable="true" data-icon="🐕">🐕</div>
+            <div class="icon-item" draggable="true" data-icon="⌚">⌚</div>
+            <div class="icon-item" draggable="true" data-icon="🍎">🍎</div>
+            <div class="icon-item" draggable="true" data-icon="🥣">🥣</div>
+            <div class="icon-item" draggable="true" data-icon="🥛">🥛</div>
+            <div class="icon-item" draggable="true" data-icon="🍝">🍝</div>
+            <div class="icon-item" draggable="true" data-icon="🧉">🧉</div>
+			<div class="icon-item" draggable="true" data-icon="🍧">🍧</div>
+            <div class="icon-item" draggable="true" data-icon="🍌">🍌</div>
+            <div class="icon-item" draggable="true" data-icon="🛴">🛴</div>
+            <div class="icon-item" draggable="true" data-icon="🥛">🥛</div>
+            <div class="icon-item" draggable="true" data-icon="🎮">🎮</div>
+            <div class="icon-item" draggable="true" data-icon="🧹">🧹</div>
+        </div>
+    </aside>
+
+    <main class="workspace">
+        <div class="input-area">
+            <span style="font-size: 0.9rem; font-weight: bold;">TÍTULO:</span>
+            <input type="text" id="taskName" placeholder="O que seu algoritmo faz?" style="flex-grow: 1; padding: 6px; border: 1px solid #ddd; border-radius: 4px; outline: none;">
+        </div>
+
+        <div class="timeline" id="timeline">
+            </div>
+
+        <div class="controls">
+            <button class="btn-simular" onclick="abrirSimulacao(false)">▶️ SIMULAR</button>
+            <button class="btn-adivinhar" onclick="abrirSimulacao(true)">🕵️ MEU ALGORITMO!</button>
+            <button class="btn-limpar" onclick="limpar()">🗑️ LIMPAR</button>
+            <button class="btn-finalizar" onclick="finalizar()">✅ FINALIZAR</button>
+        </div>
+    </main>
+</div>
+
+<div id="modal"><div class="modal-content"><h3 id="modalTitle" style="color: var(--primary);"></h3><div id="slideContent" class="slide-view"></div><p id="modalDesc" style="color: #666; font-weight: bold;"></p><div style="display: flex; flex-direction: column; gap: 8px;"><button id="btnNext" onclick="proximoSlide()" style="background: var(--primary); color: white; justify-content: center;">Próximo Passo ➔</button><button onclick="fecharModal()" style="background: #f1f2f6; color: #333; justify-content: center;">Sair</button></div></div></div>
+<div id="modalNota"><div class="modal-content"><h2 style="color: var(--primary);">Resultado Final</h2><div id="notaValor" class="nota-valor">0</div><p id="notaMensagem" style="font-weight: bold; margin-bottom: 20px;"></p><button onclick="fecharModalNota()" style="background: var(--primary); color: white; width: 100%; justify-content: center;">Continuar Criando</button></div></div>
+
+<footer>Material Pedagógico - Profª Adriana Bett Terebinto © 2026</footer>
+
+<script>
+    let seq = Array(8).fill(null);
+    let currentSlide = 0;
+    let isGuessMode = false;
+
+    // Criar slots dinamicamente
+    const timeline = document.getElementById('timeline');
+    for(let i=0; i<8; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+        slot.dataset.index = i;
+        slot.onclick = () => removerIcone(i);
+        timeline.appendChild(slot);
+    }
+
+    // Drag and Drop
+    const icons = document.querySelectorAll('.icon-item');
+    icons.forEach(icon => {
+        icon.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', e.target.dataset.icon));
+    });
+
+    const slots = document.querySelectorAll('.slot');
+    slots.forEach(slot => {
+        slot.addEventListener('dragover', e => { e.preventDefault(); slot.classList.add('drag-over'); });
+        slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+        slot.addEventListener('drop', e => {
+            e.preventDefault();
+            slot.classList.remove('drag-over');
+            const icon = e.dataTransfer.getData('text/plain');
+            seq[slot.dataset.index] = icon;
+            renderSlots();
+        });
+    });
+
+    function removerIcone(index) {
+        if(seq[index]) {
+            seq[index] = null;
+            renderSlots();
+        }
+    }
+
+    function renderSlots() {
+        slots.forEach((slot, i) => {
+            const icone = seq[i];
+            slot.innerHTML = `
+                <span class="slot-num">${i + 1}</span>
+                ${icone ? `<span class="remove-btn">✕</span><span>${icone}</span>` : ''}
+            `;
+        });
+    }
+
+    function abrirSimulacao(guess) {
+        const filtered = seq.filter(i => i !== null);
+        if(filtered.length === 0) return alert("Crie sua sequência primeiro!");
+        isGuessMode = guess;
+        currentSlide = 0;
+        document.getElementById('modal').style.display = 'flex';
+        mostrarSlide();
+    }
+
+    function mostrarSlide() {
+        const filtered = seq.filter(i => i !== null);
+        const title = document.getElementById('modalTitle');
+        const content = document.getElementById('slideContent');
+        const desc = document.getElementById('modalDesc');
+        const btnNext = document.getElementById('btnNext');
+
+        if (currentSlide < filtered.length) {
+            title.innerText = isGuessMode ? "Adivinhe a tarefa!" : (document.getElementById('taskName').value || "Meu Algoritmo");
+            content.innerText = filtered[currentSlide];
+            desc.innerText = `Passo ${currentSlide + 1} de ${filtered.length}`;
+            btnNext.style.display = 'flex';
+        } else {
+            title.innerText = "Fim!";
+            content.innerText = "🏁";
+            desc.innerText = "Algoritmo completo!";
+            btnNext.style.display = 'none';
+        }
+    }
+
+    function proximoSlide() { currentSlide++; mostrarSlide(); }
+    function fecharModal() { document.getElementById('modal').style.display = 'none'; }
+
+    function finalizar() {
+        const preenchidos = seq.filter(i => i !== null).length;
+        const temTitulo = document.getElementById('taskName').value.trim() !== "";
+        if(preenchidos === 0) return alert("Arraste pelo menos um ícone!");
+        let nota = (temTitulo ? 2 : 0) + preenchidos;
+        if (nota > 10) nota = 10;
+        document.getElementById('notaValor').innerText = nota;
+        document.getElementById('notaMensagem').innerText = nota >= 7 ? "Excelente trabalho! 🌟" : "Bom trabalho! 😊";
+        document.getElementById('modalNota').style.display = 'flex';
+    }
+
+    function fecharModalNota() { document.getElementById('modalNota').style.display = 'none'; }
+    function limpar() { if(confirm("Limpar tudo?")) { seq.fill(null); document.getElementById('taskName').value = ""; renderSlots(); } }
+    
+    renderSlots();
+</script>
+
+</body>
+</html>
